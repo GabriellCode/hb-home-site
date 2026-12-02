@@ -1,0 +1,15 @@
+{
+  "name": "hb-home-site-netlify",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "npm --prefix frontend install --no-audit --no-fund && npm --prefix frontend run build",
+    "dev:frontend": "npm --prefix frontend run dev"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0",
+    "@netlify/database": "^2.0.4",
+    "@netlify/functions": "^3.0.1"
+  }
+}
