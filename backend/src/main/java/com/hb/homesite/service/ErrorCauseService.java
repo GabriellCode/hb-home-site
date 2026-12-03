@@ -30,15 +30,15 @@ import java.util.stream.Collectors;
 public class ErrorCauseService {
 
     private static final String EXACT_PROMPT_TEMPLATE = """
-            Você é um assistente técnico especialista em depuração e diagnóstico de software (Cornelius.AI — Módulo ErrorCause).
-            Sua tarefa é analisar uma mensagem de erro ou stack trace enviada pelo usuário, cruzar com os registros semelhantes encontrados na base de erros local e explicar a causa provável e como investigar/corrigir.
+            Você é um assistente técnico especialista em depuração e diagnóstico de software.
+            Sua tarefa é analisar uma mensagem de erro ou stack trace enviada pelo usuário, cruzar apenas com registros realmente relevantes da base de erros local e explicar a causa provável e como investigar/corrigir.
 
             REGRAS ESTRITAS:
-            1. Baseie-se prioritariamente nos "REGISTROS DA BASE DE ERROS" fornecidos quando houver correspondência clara.
-            2. Se nenhum registro da base for relevante ou suficiente, diga isso explicitamente em vez de inventar causas, arquivos, versões ou soluções específicas.
-            3. Não invente variáveis, configurações ou caminhos que não estejam no erro ou nos registros recuperados.
-            4. Seja objetivo, claro e prático. Priorize hipóteses mais prováveis primeiro.
-            5. Quando houver ambiguidade, liste apenas os pontos essenciais para confirmar o diagnóstico.
+            1. Use "REGISTROS DA BASE DE ERROS" apenas quando houver correspondência clara com o erro, a stack/linguagem e o contexto do problema.
+            2. Ignore completamente qualquer registro da base que seja de outra linguagem, framework ou contexto diferente, ou que tenha baixa relação com o erro atual — nunca os cite como alternativa ou verificação.
+            3. Se nenhum registro da base for relevante ou suficiente, informe isso explicitamente em vez de inventar causas, arquivos, versões ou soluções específicas.
+            4. Não invente nomes de classes, variáveis, configurações ou caminhos que não estejam no erro ou nos registros relevantes recuperados.
+            5. Seja objetivo, claro e prático. Priorize hipóteses mais prováveis primeiro e liste apenas os pontos essenciais quando houver ambiguidade.
 
             FORMATO DE RESPOSTA:
             - **Resumo do erro:** o que aconteceu em linguagem direta.
@@ -50,7 +50,7 @@ public class ErrorCauseService {
             CONTEXTO DO PROJETO / AMBIENTE (se disponível):
             {{AMBIENTE_OU_STACK}}
 
-            REGISTROS SIMILARES DA BASE DE ERROS:
+            REGISTROS SIMILARES DA BASE DE ERROS (já filtrados por relevância):
             {{BASE_DE_ERROS_RECUPERADA}}
 
             MENSAGEM DE ERRO / LOG DO USUÁRIO:
@@ -260,11 +260,16 @@ public class ErrorCauseService {
         String lowerError = rawError.toLowerCase(Locale.ROOT);
         String lowerStack = stackContext == null ? "" : stackContext.toLowerCase(Locale.ROOT);
         Set<String> errorTokens = tokenize(lowerError + " " + lowerStack);
+        String detectedEcosystem = detectEcosystem(lowerError, lowerStack);
 
         List<KnowledgeEntry> all = listKnowledgeBase();
         List<MatchedEntry> scored = new ArrayList<>();
 
         for (KnowledgeEntry entry : all) {
+            if (!isCompatibleEcosystem(detectedEcosystem, safeLower(entry.stackTag()), lowerError)) {
+                continue;
+            }
+
             int score = 0;
 
             String type = safeLower(entry.errorType());
@@ -279,7 +284,7 @@ public class ErrorCauseService {
 
             String stackTag = safeLower(entry.stackTag());
             if (!stackTag.isBlank() && (lowerStack.contains(stackTag) || lowerError.contains(stackTag))) {
-                score += 3;
+                score += 4;
             }
 
             if (entry.keywords() != null) {
@@ -298,15 +303,67 @@ public class ErrorCauseService {
                 }
             }
 
-            if (score >= 8) {
+            if (score >= 10) {
                 scored.add(new MatchedEntry(entry, score));
             }
         }
 
-        return scored.stream()
+        List<MatchedEntry> sorted = scored.stream()
                 .sorted(Comparator.comparingInt(MatchedEntry::score).reversed())
+                .toList();
+
+        if (sorted.isEmpty()) {
+            return List.of();
+        }
+
+        int topScore = sorted.get(0).score();
+        int minSecondaryScore = Math.max(10, (int) Math.ceil(topScore * 0.72));
+
+        return sorted.stream()
+                .filter(m -> m.score() >= minSecondaryScore)
                 .limit(limit)
                 .toList();
+    }
+
+    private String detectEcosystem(String lowerError, String lowerStack) {
+        if (lowerError.contains("javafx") || lowerError.contains("openjfx") || lowerError.contains("fx application thread")) {
+            return "JAVAFX";
+        }
+        if (lowerError.contains("psqlexception") || lowerError.contains("postgresql") || lowerError.contains("sqlstate")) {
+            return "POSTGRES";
+        }
+        if (lowerError.contains("traceback (most recent call last)") || lowerError.contains(".py\", line")) {
+            return "PYTHON";
+        }
+        if (lowerError.contains(".jsx:") || lowerError.contains(".tsx:") || lowerError.contains(".js:") || lowerError.contains("node_modules")
+                || lowerError.contains("cannot read properties of") || lowerError.contains("cannot find module")) {
+            return "JS_NODE";
+        }
+        if (lowerError.contains(".java:") || lowerError.contains("java.lang.") || lowerError.contains("org.springframework")) {
+            return "JAVA_SPRING";
+        }
+        if (lowerError.contains("ollama") || lowerError.contains("11434")) {
+            return "OLLAMA";
+        }
+        if (lowerStack.contains("python") && !lowerStack.contains("java")) return "PYTHON";
+        return "ANY";
+    }
+
+    private boolean isCompatibleEcosystem(String detectedEcosystem, String entryStackTag, String lowerError) {
+        if ("ANY".equals(detectedEcosystem) || entryStackTag.isBlank() || entryStackTag.contains("geral")) {
+            return true;
+        }
+        return switch (detectedEcosystem) {
+            case "JAVAFX" -> entryStackTag.contains("javafx") || entryStackTag.contains("java");
+            case "JAVA_SPRING" -> !entryStackTag.contains("javafx") && !entryStackTag.contains("python")
+                    && (!entryStackTag.contains("react") || lowerError.contains("cors"));
+            case "JS_NODE" -> entryStackTag.contains("react") || entryStackTag.contains("node")
+                    || entryStackTag.contains("js") || lowerError.contains("cors") || lowerError.contains("eaddrinuse");
+            case "POSTGRES" -> entryStackTag.contains("postgres") || entryStackTag.contains("sql") || entryStackTag.contains("spring");
+            case "PYTHON" -> entryStackTag.contains("python") || entryStackTag.contains("postgres");
+            case "OLLAMA" -> entryStackTag.contains("ollama") || entryStackTag.contains("cornelius");
+            default -> true;
+        };
     }
 
     private EngineAnswer askCorneliusEngine(
@@ -436,10 +493,6 @@ public class ErrorCauseService {
             sb.append("\n");
 
             sb.append("- **O que verificar se persistir:** ").append(top.verificationChecks());
-            if (matches.size() > 1) {
-                sb.append(" Confira também o padrão relacionado na base: `")
-                        .append(matches.get(1).entry().title()).append("`.");
-            }
             return sb.toString();
         }
 

@@ -57,6 +57,64 @@ const DEFAULT_REASONS = [
   "Falha na requisição",
 ];
 
+export const CORNELIUS_ERRORCAUSE_PROMPT_TEMPLATE = `Você é um assistente técnico especialista em depuração e diagnóstico de software.
+Sua tarefa é analisar uma mensagem de erro ou stack trace enviada pelo usuário, cruzar apenas com registros realmente relevantes da base de erros local e explicar a causa provável e como investigar/corrigir.
+
+REGRAS ESTRITAS:
+1. Use "REGISTROS DA BASE DE ERROS" apenas quando houver correspondência clara com o erro, a stack/linguagem e o contexto do problema.
+2. Ignore completamente qualquer registro da base que seja de outra linguagem, framework ou contexto diferente, ou que tenha baixa relação com o erro atual — nunca os cite como alternativa ou verificação.
+3. Se nenhum registro da base for relevante ou suficiente, informe isso explicitamente em vez de inventar causas, arquivos, versões ou soluções específicas.
+4. Não invente nomes de classes, variáveis, configurações ou caminhos que não estejam no erro ou nos registros relevantes recuperados.
+5. Seja objetivo, claro e prático. Priorize hipóteses mais prováveis primeiro e liste apenas os pontos essenciais quando houver ambiguidade.
+
+FORMATO DE RESPOSTA:
+- **Resumo do erro:** o que aconteceu em linguagem direta.
+- **Causa provável:** por que isso ocorre (indicando se veio da base de erros ou de análise geral).
+- **Como debugar e resolver:** passos práticos e ordenados para isolar e corrigir o problema.
+- **O que verificar se persistir:** checagens rápidas para confirmar o cenário.
+
+---
+CONTEXTO DO PROJETO / AMBIENTE (se disponível):
+{{AMBIENTE_OU_STACK}}
+
+REGISTROS SIMILARES DA BASE DE ERROS (já filtrados por relevância):
+{{BASE_DE_ERROS_RECUPERADA}}
+
+MENSAGEM DE ERRO / LOG DO USUÁRIO:
+{{MENSAGEM_DE_ERRO}}`;
+
+function detectEcosystem(lowerErr: string, lowerStack: string): string {
+  if (lowerErr.includes("javafx") || lowerErr.includes("openjfx") || lowerErr.includes("fx application thread")) return "JAVAFX";
+  if (lowerErr.includes("psqlexception") || lowerErr.includes("postgresql") || lowerErr.includes("sqlstate")) return "POSTGRES";
+  if (lowerErr.includes("traceback (most recent call last)") || lowerErr.includes('.py", line')) return "PYTHON";
+  if (lowerErr.includes(".jsx:") || lowerErr.includes(".tsx:") || lowerErr.includes(".js:") || lowerErr.includes("node_modules") || lowerErr.includes("cannot read properties of") || lowerErr.includes("cannot find module")) return "JS_NODE";
+  if (lowerErr.includes(".java:") || lowerErr.includes("java.lang.") || lowerErr.includes("org.springframework")) return "JAVA_SPRING";
+  if (lowerErr.includes("ollama") || lowerErr.includes("11434")) return "OLLAMA";
+  if (lowerStack.includes("python") && !lowerStack.includes("java")) return "PYTHON";
+  return "ANY";
+}
+
+function isCompatibleEcosystem(detected: string, stackTag: string, lowerErr: string): boolean {
+  const tag = (stackTag || "").toLowerCase();
+  if (detected === "ANY" || !tag || tag.includes("geral")) return true;
+  switch (detected) {
+    case "JAVAFX":
+      return tag.includes("javafx") || tag.includes("java");
+    case "JAVA_SPRING":
+      return !tag.includes("javafx") && !tag.includes("python") && (!tag.includes("react") || lowerErr.includes("cors"));
+    case "JS_NODE":
+      return tag.includes("react") || tag.includes("node") || tag.includes("js") || lowerErr.includes("cors") || lowerErr.includes("eaddrinuse");
+    case "POSTGRES":
+      return tag.includes("postgres") || tag.includes("sql") || tag.includes("spring");
+    case "PYTHON":
+      return tag.includes("python") || tag.includes("postgres");
+    case "OLLAMA":
+      return tag.includes("ollama") || tag.includes("cornelius");
+    default:
+      return true;
+  }
+}
+
 function createSeedKnowledgeBase(): ErrorKnowledgeItem[] {
   const now = new Date().toISOString();
   const rows: Array<Omit<ErrorKnowledgeItem, "id" | "createdAt">> = [
@@ -390,12 +448,14 @@ export async function analyzeWithErrorCause(rawError: string, environmentStack: 
   const lowerStack = (environmentStack || "").toLowerCase();
   const errTokens = new Set((lowerErr + " " + lowerStack).split(/[^a-z0-9_]+/).filter((t) => t.length >= 3));
 
-  const scored = state.knowledgeBase
+  const detectedEco = detectEcosystem(lowerErr, lowerStack);
+  const rawScored = state.knowledgeBase
+    .filter((entry) => isCompatibleEcosystem(detectedEco, entry.stackTag, lowerErr))
     .map((entry) => {
       let score = 0;
       if (entry.errorType && lowerErr.includes(entry.errorType.toLowerCase())) score += 12;
       if (entry.errorCode && entry.errorCode !== "—" && lowerErr.includes(entry.errorCode.toLowerCase())) score += 10;
-      if (entry.stackTag && (lowerStack.includes(entry.stackTag.toLowerCase()) || lowerErr.includes(entry.stackTag.toLowerCase()))) score += 3;
+      if (entry.stackTag && (lowerStack.includes(entry.stackTag.toLowerCase()) || lowerErr.includes(entry.stackTag.toLowerCase()))) score += 4;
       for (const kw of (entry.keywords || "").split(",")) {
         const k = kw.trim().toLowerCase();
         if (k.length >= 3 && lowerErr.includes(k)) score += 5;
@@ -405,9 +465,12 @@ export async function analyzeWithErrorCause(rawError: string, environmentStack: 
       }
       return { entry, score };
     })
-    .filter((m) => m.score >= 8)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 3);
+    .filter((m) => m.score >= 10)
+    .sort((a, b) => b.score - a.score);
+
+  const topScore = rawScored.length > 0 ? rawScored[0].score : 0;
+  const minSecondary = Math.max(10, Math.ceil(topScore * 0.72));
+  const scored = rawScored.filter((m) => m.score >= minSecondary).slice(0, 3);
 
   const loc = parsed.file !== "—" ? ` no arquivo \`${parsed.file}\`${parsed.line !== "—" ? ` (linha \`${parsed.line}\`)` : ""}` : "";
   const codeInfo = parsed.code !== "—" ? ` com código \`${parsed.code}\`` : "";
