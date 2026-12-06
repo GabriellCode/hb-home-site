@@ -1,4 +1,42 @@
 import { getStore } from "@netlify/blobs";
+import { GoogleGenAI } from "@google/genai";
+
+const ERRORCAUSE_AI_MODELS = [
+  "gemini-flash-latest",
+  "gemini-3.8-flash",
+  "gemini-flash-lite-latest",
+];
+
+function hasErrorCauseGeminiCredentials(): boolean {
+  return Boolean(
+    process.env.GEMINI_API_KEY ||
+      process.env.GOOGLE_GEMINI_BASE_URL ||
+      (typeof Netlify !== "undefined" &&
+        (Netlify.env.get("GEMINI_API_KEY") || Netlify.env.get("GOOGLE_GEMINI_BASE_URL")))
+  );
+}
+
+async function generateErrorCauseAiDiagnosis(prompt: string): Promise<{ text: string; model: string } | null> {
+  if (!hasErrorCauseGeminiCredentials()) return null;
+  const genAI = new GoogleGenAI({});
+  for (const model of ERRORCAUSE_AI_MODELS) {
+    try {
+      const result = await genAI.models.generateContent({
+        model,
+        contents: prompt,
+        config: {
+          temperature: 0.3,
+          maxOutputTokens: 1200,
+        },
+      });
+      const text = result.text?.trim();
+      if (text) return { text, model };
+    } catch {
+      // Try next candidate
+    }
+  }
+  return null;
+}
 
 export interface ErrorKnowledgeItem {
   id: number;
@@ -475,8 +513,34 @@ export async function analyzeWithErrorCause(rawError: string, environmentStack: 
   const loc = parsed.file !== "—" ? ` no arquivo \`${parsed.file}\`${parsed.line !== "—" ? ` (linha \`${parsed.line}\`)` : ""}` : "";
   const codeInfo = parsed.code !== "—" ? ` com código \`${parsed.code}\`` : "";
 
+  const kbContext =
+    scored.length > 0
+      ? scored
+          .map(
+            (m, i) =>
+              `[${i + 1}] ${m.entry.title} (Stack: ${m.entry.stackTag} | Tipo: ${m.entry.errorType} | Score: ${m.score})\nCausa conhecida: ${m.entry.rootCause}\nPassos: ${m.entry.debugSteps}\nVerificações: ${m.entry.verificationChecks}`
+          )
+          .join("\n\n")
+      : "Nenhum registro com correspondência suficiente encontrado na base local.";
+
+  const aiPrompt = CORNELIUS_ERRORCAUSE_PROMPT_TEMPLATE.replace(
+    "{{AMBIENTE_OU_STACK}}",
+    environmentStack?.trim() || "Não informado"
+  )
+    .replace("{{BASE_DE_ERROS_RECUPERADA}}", kbContext)
+    .replace("{{MENSAGEM_DE_ERRO}}", rawError.slice(0, 5000));
+
+  const aiResult = await generateErrorCauseAiDiagnosis(aiPrompt);
+
   let responseText: string;
-  if (scored.length > 0) {
+  let liveLlm = false;
+  let engineUsed = "Cornelius.AI ErrorCause (Base Local)";
+
+  if (aiResult) {
+    responseText = aiResult.text;
+    liveLlm = true;
+    engineUsed = "Cornelius.AI";
+  } else if (scored.length > 0) {
     const top = scored[0].entry;
     const steps = top.debugSteps
       .split(/(?=\b\d+\.\s)/)
@@ -486,15 +550,15 @@ export async function analyzeWithErrorCause(rawError: string, environmentStack: 
       .join("\n");
     responseText = [
       `- **Resumo do erro:** Foi detectado o erro \`${parsed.type}\`${codeInfo}${loc} — ${parsed.message}`,
-      `- **Causa provável:** *(Correspondência direta na Base de Erros Local — ${top.title} | Stack: ${top.stackTag})* — ${top.rootCause}`,
+      `- **Causa provável:** *(Base de Erros Local — ${top.title})* — ${top.rootCause}`,
       `- **Como debugar e resolver:**\n${steps}`,
       `- **O que verificar se persistir:** ${top.verificationChecks}`,
     ].join("\n\n");
   } else {
     responseText = [
-      `- **Resumo do erro:** O log informa \`${parsed.type}\`${codeInfo}${loc} com a mensagem: \`${parsed.message}\`.`,
-      `- **Causa provável:** *(Análise geral — nenhum registro com correspondência suficiente foi encontrado na Base de Erros Local)* — Os indícios apontam para: ${parsed.possibleReasons.join(", ")}.`,
-      `- **Como debugar e resolver:**\n  1. Inspecione o ponto de origem${loc || " no stack trace completo"}.\n  2. Valide os pontos relacionados aos motivos inferidos (${parsed.possibleReasons.join("; ")}).\n  3. Após confirmar a causa raiz, cadastre o padrão na aba **Base de Erros** para reconhecimento imediato pelo Cornelius.`,
+      `- **Resumo do erro:** \`${parsed.type}\`${codeInfo}${loc} — \`${parsed.message}\`.`,
+      `- **Causa provável:** *(Análise geral — sem correspondência na Base de Erros Local)* — Indícios: ${parsed.possibleReasons.join(", ")}.`,
+      `- **Como debugar e resolver:**\n  1. Inspecione o ponto de origem${loc || " no stack trace completo"}.\n  2. Valide os pontos relacionados aos motivos inferidos (${parsed.possibleReasons.join("; ")}).\n  3. Cadastre o padrão na aba **Base de Erros** após confirmar a causa raiz.`,
       `- **O que verificar se persistir:** Valide versões de dependências, variáveis de ambiente e logs completos do servidor.`,
     ].join("\n\n");
   }
@@ -521,9 +585,9 @@ export async function analyzeWithErrorCause(rawError: string, environmentStack: 
       score: m.score,
     })),
     corneliusResponse: responseText,
-    engineUsed: "Cornelius.AI ErrorCause Engine (Base RAG)",
-    nodeExecuted: "Cluster Híbrido (Netlify Edge / Notebook i7-2th)",
-    liveLlm: false,
+    engineUsed,
+    nodeExecuted: liveLlm ? "Cornelius Cloud" : "Base Local",
+    liveLlm,
     timeMs: Math.max(22, Date.now() - start),
     createdAt: new Date().toISOString(),
   };

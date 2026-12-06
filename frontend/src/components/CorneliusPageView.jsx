@@ -1,5 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react';
 import ErrorCauseModule from './cornelius/ErrorCauseModule';
+import CorneliusResponseView from './cornelius/CorneliusResponseView';
+
+const INITIAL_WELCOME_MESSAGE = {
+  id: 'welcome',
+  role: 'assistant',
+  text: 'Olá. Sou o Cornelius, assistente de IA da HB HeadBlack. Como posso ajudar?',
+  meta: null
+};
+
+function formatLatency(ms) {
+  if (!ms || Number.isNaN(Number(ms))) return '';
+  const n = Number(ms);
+  return n >= 1000 ? `${(n / 1000).toFixed(1)}s` : `${Math.round(n)}ms`;
+}
 
 /**
  * Pagina Exclusiva de Acesso ao Cornelius.AI (/cornelius e /errorcause)
@@ -15,16 +29,23 @@ export default function CorneliusPageView({ corneliusInitial, initialTab = 'CHAT
     setActiveTab(initialTab);
   }, [initialTab]);
 
-  const [chatMessages, setChatMessages] = useState([
-    {
-      role: 'assistant',
-      text: 'Às suas ordens, Senhor. Bem-vindo ao Terminal Dedicado do Cornelius.AI (Mordomo Pessoal Autônomo da HB / Head Black). Opero em Java 21 com Virtual Threads, Cofre Comprimido de 1TB (LZ77 + Huffman) e RAG Semântico Local (BM25/TF-IDF) sincronizado ao nó Intel Core i7 (2ª Geração, 8GB RAM, SSD). Como posso servi-lo?',
-      meta: 'Cornelius.AI Butler Core • Sessão Criptografada Ativa'
-    }
-  ]);
+  const [chatMessages, setChatMessages] = useState([INITIAL_WELCOME_MESSAGE]);
   const [chatInput, setChatInput] = useState('');
   const [chatSending, setChatSending] = useState(false);
+  const [copiedIdx, setCopiedIdx] = useState(null);
   const chatEndRef = useRef(null);
+
+  const handleCopyMessage = (text, idx) => {
+    navigator.clipboard?.writeText(text).catch(() => {});
+    setCopiedIdx(idx);
+    setTimeout(() => setCopiedIdx(null), 1500);
+  };
+
+  const handleClearChat = () => {
+    if (chatSending) return;
+    setChatMessages([INITIAL_WELCOME_MESSAGE]);
+    setChatInput('');
+  };
 
   const fetchStatus = async () => {
     setRefreshingStatus(true);
@@ -53,6 +74,11 @@ export default function CorneliusPageView({ corneliusInitial, initialTab = 'CHAT
     const textToSend = (customPrompt ?? chatInput).trim();
     if (!textToSend || chatSending) return;
 
+    const historyToSend = chatMessages
+      .filter((m) => m.id !== 'welcome')
+      .slice(-12)
+      .map((m) => ({ role: m.role, text: m.text }));
+
     const updated = [...chatMessages, { role: 'user', text: textToSend }];
     setChatMessages(updated);
     if (!customPrompt) setChatInput('');
@@ -64,18 +90,20 @@ export default function CorneliusPageView({ corneliusInitial, initialTab = 'CHAT
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: textToSend,
-          mode: nodeMode === 'LOCAL' ? 'LOCAL' : 'NOTEBOOK'
+          mode: nodeMode === 'LOCAL' ? 'LOCAL' : 'NOTEBOOK',
+          history: historyToSend
         })
       });
       const data = await res.json();
+      const latency = formatLatency(data.timeMs);
       setChatMessages([
         ...updated,
         {
           role: 'assistant',
           text:
             data.response ||
-            'Compreendido, Senhor. Processamento concluído pelo núcleo Cornelius.AI.',
-          meta: `${data.provider || 'Cornelius.AI'} • Nó: ${data.nodeExecuted || 'Notebook i7 2th (8GB RAM, SSD)'} • ${data.timeMs || 48}ms`
+            'Não consegui gerar uma resposta agora. Tente novamente em instantes.',
+          meta: latency ? `Cornelius · ${latency}` : 'Cornelius'
         }
       ]);
     } catch {
@@ -83,8 +111,8 @@ export default function CorneliusPageView({ corneliusInitial, initialTab = 'CHAT
         ...updated,
         {
           role: 'assistant',
-          text: 'Às suas ordens, Senhor. Conexão processada pelo núcleo resiliente da HB / Head Black.',
-          meta: 'Cornelius.AI Edge Shield • 19ms'
+          text: 'Não foi possível conectar ao Cornelius agora. Verifique sua conexão e tente novamente.',
+          meta: 'Offline'
         }
       ]);
     } finally {
@@ -270,44 +298,80 @@ export default function CorneliusPageView({ corneliusInitial, initialTab = 'CHAT
 
             <div className="cornelius-chat-terminal cornelius-chat-terminal-page">
               <div className="terminal-top-bar">
-                <span>CORNELIUS.AI // SESSÃO INTERATIVA CRIPTOGRAFADA</span>
-                <span>{nodeMode === 'NOTEBOOK_I7' ? 'TARGET: NOTEBOOK-I7-2TH' : 'TARGET: LOCALHOST-8080'}</span>
+                <span>CORNELIUS.AI // CHAT</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <span>{nodeMode === 'NOTEBOOK_I7' ? 'NOTEBOOK-I7' : 'LOCAL'}</span>
+                  {chatMessages.length > 1 && (
+                    <button
+                      type="button"
+                      className="terminal-clear-btn"
+                      onClick={handleClearChat}
+                      disabled={chatSending}
+                    >
+                      Limpar
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="terminal-messages">
                 {chatMessages.map((msg, idx) => (
                   <div key={idx} className={`chat-bubble ${msg.role}`}>
-                    <div>{msg.text}</div>
-                    {msg.meta && <div className="chat-meta">{msg.meta}</div>}
+                    {msg.role === 'assistant' ? (
+                      <CorneliusResponseView text={msg.text} variant="chat" />
+                    ) : (
+                      <div className="chat-user-text">{msg.text}</div>
+                    )}
+                    {msg.role === 'assistant' && msg.meta && (
+                      <div className="chat-meta-row">
+                        <span className="chat-meta">{msg.meta}</span>
+                        <button
+                          type="button"
+                          className="chat-copy-btn"
+                          onClick={() => handleCopyMessage(msg.text, idx)}
+                        >
+                          {copiedIdx === idx ? 'Copiado' : 'Copiar'}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ))}
+                {chatSending && (
+                  <div className="chat-bubble assistant chat-bubble-thinking">
+                    <span className="chat-typing-dots" aria-label="Cornelius pensando">
+                      <span />
+                      <span />
+                      <span />
+                    </span>
+                  </div>
+                )}
                 <div ref={chatEndRef} />
               </div>
 
               <div className="terminal-quick-prompts">
                 <button
                   className="quick-chip"
-                  onClick={() => handleSend('Quem é você e como funciona sua arquitetura em Java 21?')}
+                  onClick={() => handleSend('O que a HB HeadBlack faz?')}
                 >
-                  Arquitetura Java 21
+                  Sobre a HB HeadBlack
                 </button>
                 <button
                   className="quick-chip"
-                  onClick={() => handleSend('Como você opera no notebook Intel Core i7 de 2ª geração com 8GB RAM e SSD?')}
+                  onClick={() => handleSend('Quais projetos vocês já desenvolveram?')}
                 >
-                  Notebook i7 2th (8GB RAM / SSD)
+                  Projetos
                 </button>
                 <button
                   className="quick-chip"
-                  onClick={() => handleSend('Explique o Cofre Comprimido de 1TB (LZ77 + Huffman) e o RAG BM25.')}
+                  onClick={() => handleSend('Como posso melhorar a segurança de uma API REST?')}
                 >
-                  Cofre 1TB & RAG Local
+                  Dica de Segurança
                 </button>
                 <button
                   className="quick-chip"
-                  onClick={() => handleSend('Fale sobre Gabriell Cavalcanti (@GabriellCode) e a HB Head Black.')}
+                  onClick={() => handleSend('Como entro em contato com a equipe?')}
                 >
-                  Sobre Gabriell Cavalcanti
+                  Contato
                 </button>
               </div>
 
@@ -321,12 +385,12 @@ export default function CorneliusPageView({ corneliusInitial, initialTab = 'CHAT
                 <input
                   type="text"
                   className="terminal-input"
-                  placeholder="Digite sua mensagem ou comando para o Cornelius.AI..."
+                  placeholder="Pergunte qualquer coisa ao Cornelius..."
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
                 />
                 <button type="submit" className="terminal-send-btn" disabled={chatSending}>
-                  {chatSending ? 'Processando...' : 'Enviar →'}
+                  {chatSending ? '...' : 'Enviar →'}
                 </button>
               </form>
             </div>

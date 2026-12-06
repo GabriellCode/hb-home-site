@@ -176,23 +176,23 @@ public class CorneliusGatewayService {
     private String synthesizeButlerResponse(String msg) {
         String lower = msg.toLowerCase(Locale.ROOT);
         if (lower.contains("errorcause") || lower.contains("erro") || lower.contains("stack trace") || lower.contains("bug") || lower.contains("debug")) {
-            return "Às suas ordens, Senhor. O módulo **ErrorCause (Detecção e Depuração de Erros)** está integrado diretamente em meu núcleo. Abra a aba **02 // ErrorCause (Detecção de Erros)** aqui na minha estação (ou acesse `/errorcause`), cole seu log ou stack trace e eu extrairei automaticamente **Tipo, Mensagem, Arquivo, Linha, Código e Possíveis Motivos**, cruzando com nossa Base de Erros Local no PostgreSQL para entregar a causa raiz e o passo a passo de correção.";
+            return "O módulo **ErrorCause** está integrado na aba **02 // ErrorCause** (ou em `/errorcause`). Cole seu log ou stack trace para análise de causa raiz e passos de correção.";
         }
         if (lower.contains("quem é você") || lower.contains("quem e voce") || lower.contains("cornelius")) {
-            return "Às suas ordens, Senhor. Sou **Cornelius.AI**, o mordomo pessoal autônomo de Inteligência Artificial desenvolvido por **Gabriell Cavalcanti (@GabriellCode)** na **HB / Head Black**. Opero em Java 21 com Virtual Threads, Cofre Comprimido de 1TB (LZ77 + Huffman), indexação RAG local (BM25/TF-IDF) e arquitetura distribuída dedicada em nosso nó Intel Core i7 (2ª Geração, 8GB RAM, SSD).";
+            return "Sou o **Cornelius.AI**, assistente de inteligência artificial da **HB HeadBlack**, criado por Gabriell Cavalcanti (`@GabriellCode`). Posso ajudar com dúvidas técnicas, programação, depuração de erros e informações sobre a HB HeadBlack.";
         }
         if (lower.contains("gabriell") || lower.contains("fundador") || lower.contains("ceo") || lower.contains("head black") || lower.contains("headblack") || lower.contains("hb") || lower.contains("empresa")) {
-            return "A **HB HeadBlack | Tech & Security (HB HeadBlack LTDA)**, sediada em Camaragibe, Pernambuco — Brasil e liderada por **Gabriell Cavalcanti Correia** (`@GabriellCode`), atua sob o lema **\"Do código ao componente.\"** em três pilares integrados: **Software** (sites, blogs, e-commerces, SaaS e apps), **Cyber** (blindagem de sites, proteção contra invasões, análise de vulnerabilidades e hardening) e **Hardware** (montagem, diagnóstico avançado, controle térmico e upgrades de servidores e estações).";
+            return "A **HB HeadBlack | Tech & Security** atua em Camaragibe (PE) sob a liderança de **Gabriell Cavalcanti Correia** (`@GabriellCode`), com o lema *\"Do código ao componente.\"*\n\nPrincipais frentes:\n- **Software:** sites, e-commerces, SaaS, portais e apps sob medida.\n- **Cyber:** blindagem web, hardening e análise de vulnerabilidades.\n- **Hardware:** montagem, diagnóstico, controle térmico e upgrades.";
         }
         if (lower.contains("notebook") || lower.contains("hardware") || lower.contains("servidor") || lower.contains("i7") || lower.contains("maquina")) {
-            return "Meu processamento dedicado é orquestrado para rodar em nossa estação **Notebook Intel Core i7 (2ª Geração) com 8GB de RAM e SSD**, utilizando Java 21 LTS (`-Xms1024m -Xmx4096m`) e Virtual Threads, refletindo o pilar de Engenharia de Hardware da HB HeadBlack: extrair máxima performance física em sintonia com o código.";
+            return "O nó local dedicado do Cornelius foi projetado para rodar em um **Notebook Intel Core i7 (2ª geração)** com **8GB de RAM** e **SSD**, utilizando Java 21 LTS com Virtual Threads (`-Xms1024m -Xmx4096m`).";
         }
         if (lower.contains("projeto") || lower.contains("github") || lower.contains("portfolio") || lower.contains("portfólio")) {
-            return "Nosso portfólio prático no GitHub `@GabriellCode` comprova nossa atuação em múltiplos segmentos: **Meu Comércio** (E-commerce & Gestão Comercial), **HbDeskHelp** (SaaS & Suporte Técnico), **Cornelius-AI** (Automação & Inteligência Artificial), **Desafio Planos de Aula** (Plataforma Web & EdTech) e **Constituição Inteligente** (Portal de Conteúdo & Busca Estruturada).";
+            return "Principais projetos no GitHub `@GabriellCode`:\n- **Meu Comércio** — e-commerce e gestão comercial\n- **HbDeskHelp** — SaaS de suporte e chamados em Java\n- **Cornelius-AI** — assistente inteligente e automação\n- **ErrorCause** — diagnóstico de stack traces e logs (`/errorcause`)\n- **Desafio Planos de Aula** — plataforma web EdTech\n- **Constituição Inteligente** — portal de busca jurídica";
         }
         if (lower.contains("contato") || lower.contains("whatsapp") || lower.contains("instagram") || lower.contains("discord")) {
-            return "Certamente, Senhor. Você pode falar diretamente com nossa equipe pelo **WhatsApp (81) 99142-2131**, acompanhar nossos perfis no Instagram (**@hb.headblack** e **@corneliusai.1**) ou ingressar em nosso servidor oficial do **Discord** pelos botões da seção Comunidade.";
+            return "Canais oficiais da HB HeadBlack:\n- **WhatsApp:** (81) 99142-2131\n- **Instagram:** `@hb.headblack` e `@corneliusai.1`\n- **Discord:** disponível na seção Comunidade do site";
         }
-        return "Compreendido perfeitamente, Senhor. Processei sua solicitação (`\"" + msg + "\"`) através do núcleo **Cornelius.AI** na infraestrutura **HB / Head Black** (Java 21 + RAG BM25 + Cofre LZ77/Huffman). Posso detalhar nossa arquitetura técnica, nossos projetos base, o status de telemetria do nó i7-2th (8GB RAM / SSD) ou conectá-lo diretamente com Gabriell Cavalcanti.";
+        return "O nó de IA generativa local está offline no momento. Conecte o servidor do Cornelius ou utilize a versão cloud para respostas livres.";
     }
 }
