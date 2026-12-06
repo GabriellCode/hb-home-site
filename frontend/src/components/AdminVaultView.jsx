@@ -275,10 +275,10 @@ export default function AdminVaultView({ onNavigate }) {
 
         <div className="admin-panel-grid">
           {/* TABELA DE ACESSOS EM TEMPO REAL */}
-          <div style={{ background: '#101010', border: '1px solid var(--border-subtle)', padding: 28 }}>
+          <div className="vault-panel">
             <span className="section-index-label">AUDITORIA POSTGRESQL // ACCESS_LOGS</span>
             <h3 style={{ fontSize: 18, fontWeight: 800, marginBottom: 18 }}>REGISTRO DE ACESSOS RECENTES</h3>
-            <div style={{ overflowX: 'auto', maxHeight: 420 }}>
+            <div className="hb-table-scroll">
               <table className="hb-table">
                 <thead>
                   <tr>
@@ -307,7 +307,7 @@ export default function AdminVaultView({ onNavigate }) {
           </div>
 
           {/* CONFIGURAÇÃO DO NOTEBOOK CORNELIUS (i7 2th, 8GB RAM, SSD) & SERIALIZAÇÃO */}
-          <div style={{ background: '#101010', border: '1px solid var(--border-subtle)', padding: 28 }}>
+          <div className="vault-panel">
             <span className="section-index-label">SERIALIZAÇÃO NATIVA JAVA // SMALL DATA VAULT</span>
             <h3 style={{ fontSize: 18, fontWeight: 800, marginBottom: 18 }}>PONTE CORNELIUS & CANAIS</h3>
             <form onSubmit={handleSaveConfig}>
@@ -373,7 +373,7 @@ export default function AdminVaultView({ onNavigate }) {
         </div>
 
         {/* PAINEL DE BUGS CONFIRMADOS */}
-        <div style={{ background: '#101010', border: '1px solid var(--border-subtle)', padding: 28, marginTop: 24 }}>
+        <div className="vault-panel" style={{ marginTop: 24 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16, marginBottom: 20 }}>
             <div>
               <span className="section-index-label">RASTREAMENTO DE FALHAS // BUG_REPORTS</span>
@@ -385,14 +385,14 @@ export default function AdminVaultView({ onNavigate }) {
             <div>
               {(overview?.bugs || []).map((b) => (
                 <div key={b.id} className="warning-card-item" style={{ borderLeftColor: b.status === 'RESOLVED' ? '#555' : '#fff' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12, fontWeight: 700 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12, fontWeight: 700, wordBreak: 'break-word' }}>
                       [{b.code}] {b.title}
                     </span>
                     <span className="project-lang-badge">{b.status} • {b.severity}</span>
                   </div>
-                  <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.72)', marginBottom: 12 }}>{b.detail}</p>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.72)', marginBottom: 12, wordBreak: 'break-word' }}>{b.detail}</p>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
                     <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'rgba(255,255,255,0.45)' }}>
                       Módulo: {b.module}
                     </span>

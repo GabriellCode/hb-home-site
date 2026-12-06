@@ -1,29 +1,27 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 
 export default function DiscordModal({ open, discordUrl, onClose }) {
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, onClose]);
+
   if (!open) return null;
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background: 'rgba(0,0,0,0.84)',
-        backdropFilter: 'blur(10px)',
-        zIndex: 200,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 24
-      }}
-      onClick={onClose}
-    >
-      <div
-        className="hb-modal-card"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div className="hb-modal-overlay" onClick={onClose} role="dialog" aria-modal="true">
+      <div className="hb-modal-card" onClick={(e) => e.stopPropagation()}>
         <span className="section-index-label">COMUNIDADE HB // DISCORD GATEWAY</span>
-        <h3 className="section-heading-xl" style={{ fontSize: 22, marginBottom: 14 }}>
+        <h3 className="section-heading-xl" style={{ fontSize: 'clamp(19px, 4.5vw, 22px)', marginBottom: 14 }}>
           SERVIDOR OFICIAL DISCORD
         </h3>
         <p className="section-body-copy" style={{ fontSize: 14, marginBottom: 24 }}>

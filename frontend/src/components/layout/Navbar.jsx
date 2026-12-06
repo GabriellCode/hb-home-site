@@ -27,6 +27,15 @@ export default function Navbar({ onNavigate }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [menuOpen]);
+
   const handleOpenCornelius = () => {
     setMenuOpen(false);
     onNavigate('/cornelius');
@@ -95,6 +104,14 @@ export default function Navbar({ onNavigate }) {
           </button>
         </div>
       </header>
+
+      {menuOpen && (
+        <div
+          className="hb-mobile-backdrop"
+          aria-hidden="true"
+          onClick={() => setMenuOpen(false)}
+        />
+      )}
 
       <div
         id="hb-mobile-drawer"

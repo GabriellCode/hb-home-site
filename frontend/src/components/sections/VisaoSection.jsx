@@ -119,16 +119,7 @@ export default function VisaoSection() {
         </div>
 
         {/* CONCEITO "DO CÓDIGO AO COMPONENTE" */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-            gap: 20,
-            marginTop: 56,
-            paddingTop: 40,
-            borderTop: '1px solid var(--border-subtle)'
-          }}
-        >
+        <div className="visao-pillars-grid">
           <div className="node-spec-box">
             <div className="node-spec-label">01 // VISÃO PONTA A PONTA</div>
             <div className="node-spec-val" style={{ marginBottom: 6 }}>

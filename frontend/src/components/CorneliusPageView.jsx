@@ -130,7 +130,7 @@ export default function CorneliusPageView({ corneliusInitial, initialTab = 'CHAT
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: '#070707', color: '#ffffff', display: 'flex', flexDirection: 'column' }}>
+    <div className="cornelius-page-shell">
       {/* TOP BAR EXCLUSIVA DA PÁGINA DO CORNELIUS */}
       <header className="hb-navbar cornelius-navbar">
         <div className="cornelius-navbar-left">
@@ -139,7 +139,7 @@ export default function CorneliusPageView({ corneliusInitial, initialTab = 'CHAT
             onClick={() => onNavigate('/')}
             style={{ cursor: 'pointer' }}
           >
-            ← Voltar ao Site HB
+            ← Voltar
           </button>
           <div className="cornelius-navbar-brand">
             <img src="/assets/logo.png" alt="Cornelius.AI" style={{ height: 22, width: 'auto' }} />
@@ -149,7 +149,7 @@ export default function CorneliusPageView({ corneliusInitial, initialTab = 'CHAT
           </div>
         </div>
 
-        <div className="cornelius-navbar-tabs">
+        <div className="cornelius-navbar-tabs" role="tablist" aria-label="Abas do Cornelius">
           <button
             className="hb-nav-pill"
             style={{
@@ -158,7 +158,7 @@ export default function CorneliusPageView({ corneliusInitial, initialTab = 'CHAT
             }}
             onClick={() => setActiveTab('CHAT')}
           >
-            01 // Terminal de Conversa
+            01 // Chat
           </button>
           <button
             className="hb-nav-pill"
@@ -168,7 +168,7 @@ export default function CorneliusPageView({ corneliusInitial, initialTab = 'CHAT
             }}
             onClick={() => setActiveTab('ERRORCAUSE')}
           >
-            02 // ErrorCause (Detecção de Erros)
+            02 // ErrorCause
           </button>
           <button
             className="hb-nav-pill"
@@ -178,7 +178,7 @@ export default function CorneliusPageView({ corneliusInitial, initialTab = 'CHAT
             }}
             onClick={() => setActiveTab('TELEMETRY')}
           >
-            03 // Hardware Notebook i7 & Cofre 1TB
+            03 // Hardware &amp; Cofre
           </button>
         </div>
       </header>
@@ -186,18 +186,18 @@ export default function CorneliusPageView({ corneliusInitial, initialTab = 'CHAT
       {/* CONTEÚDO PRINCIPAL DA PÁGINA CORNELIUS */}
       <main className="cornelius-main">
         {/* HEADER DA ESTAÇÃO */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 24, paddingBottom: 28, borderBottom: '1px solid var(--border-subtle)' }}>
+        <div className="cornelius-station-header">
           <div>
             <span className="section-index-label">
               AMBIENTE DEDICADO // CORNELIUS.AI WORKSTATION
             </span>
-            <h1 className="section-heading-xl" style={{ fontSize: 'clamp(26px, 3.2vw, 38px)' }}>
+            <h1 className="section-heading-xl" style={{ fontSize: 'clamp(22px, 3.2vw, 38px)' }}>
               CORNELIUS.AI — MORDOMO PESSOAL AUTÔNOMO
             </h1>
           </div>
 
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'rgba(255,255,255,0.55)', marginRight: 6 }}>
+          <div className="cornelius-node-switcher">
+            <span className="cornelius-node-label">
               NÓ DE EXECUÇÃO:
             </span>
             <button
@@ -212,7 +212,7 @@ export default function CorneliusPageView({ corneliusInitial, initialTab = 'CHAT
                 className="status-dot-pulse"
                 style={{ background: nodeMode === 'NOTEBOOK_I7' ? '#000' : '#fff' }}
               />
-              Notebook (i7 2th • 8GB RAM • SSD)
+              Notebook (i7 2th • 8GB RAM)
             </button>
             <button
               className="hb-nav-pill"
@@ -222,7 +222,7 @@ export default function CorneliusPageView({ corneliusInitial, initialTab = 'CHAT
               }}
               onClick={() => setNodeMode('LOCAL')}
             >
-              Máquina Local (Java 21)
+              Máquina Local
             </button>
           </div>
         </div>
@@ -383,6 +383,8 @@ export default function CorneliusPageView({ corneliusInitial, initialTab = 'CHAT
                   type="text"
                   className="terminal-input"
                   placeholder="Pergunte qualquer coisa ao Cornelius..."
+                  enterKeyHint="send"
+                  autoComplete="off"
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
                 />

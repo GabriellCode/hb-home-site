@@ -224,7 +224,7 @@ export default function ErrorCauseModule({ nodeMode }) {
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <div className="ec-subbar-tabs">
           <button
             type="button"
             className="hb-nav-pill"
@@ -540,11 +540,10 @@ export default function ErrorCauseModule({ nodeMode }) {
               <span className="node-spec-label">BASE DE CONHECIMENTO RAG // ERROR_KNOWLEDGE_BASE</span>
               <h3 style={{ fontSize: 18, fontWeight: 800 }}>Base de Erros Local ({kbEntries.length} padrões)</h3>
             </div>
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            <div className="ec-kb-toolbar">
               <input
                 type="text"
-                className="hb-input"
-                style={{ width: 240, margin: 0, padding: '8px 12px' }}
+                className="hb-input ec-kb-search"
                 placeholder="Filtrar por tipo, stack ou palavra..."
                 value={kbFilter}
                 onChange={(e) => setKbFilter(e.target.value)}
@@ -563,17 +562,12 @@ export default function ErrorCauseModule({ nodeMode }) {
           {showKbForm && (
             <form
               onSubmit={handleCreateKb}
-              style={{
-                background: '#0a0a0a',
-                border: '1px solid var(--border-mid)',
-                padding: 24,
-                marginBottom: 24
-              }}
+              className="ec-kb-form"
             >
               <div className="node-spec-label" style={{ marginBottom: 14 }}>
                 ENSINAR NOVO PADRÃO DE ERRO AO CORNELIUS.AI
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+              <div className="ec-kb-form-grid">
                 <div>
                   <label className="node-spec-label">TÍTULO DO ERRO *</label>
                   <input
@@ -648,7 +642,7 @@ export default function ErrorCauseModule({ nodeMode }) {
             </form>
           )}
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 16 }}>
+          <div className="ec-kb-grid">
             {filteredKb.map((entry) => (
               <div key={entry.id} className="node-spec-box" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
                 <div>
