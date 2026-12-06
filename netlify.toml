@@ -1,7 +1,7 @@
 "$schema" = "https://open-api.netlify.com/netlify.schema.json"
 
 [build]
-  command = "npm --prefix frontend install --no-audit --no-fund && npm --prefix frontend run build"
+  command = "rm -rf frontend/node_modules && npm --prefix frontend ci --no-audit --no-fund && npm --prefix frontend run build"
   publish = "frontend/dist"
   functions = "netlify/functions"
 
