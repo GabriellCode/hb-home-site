@@ -10,7 +10,7 @@ import {
   listErrorCauseKb,
   addErrorCauseKb,
   deleteErrorCauseKb,
-} from "./errorcause-engine.mts";
+} from "../lib/errorcause-engine.mts";
 
 // ============================================================================
 // HB / HEAD BLACK — NETLIFY FULL-STACK SERVERLESS BACKEND (/api/v1/*)
