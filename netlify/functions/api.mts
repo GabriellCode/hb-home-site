@@ -1033,19 +1033,48 @@ interface ChatHistoryItem {
 
 const CORNELIUS_AI_MODELS = [
   "gemini-3.8-flash",
+  "gemini-4-hydrogen",
   "gemini-3.5-flash-lite",
-  "gemini-flash-latest",
 ];
 
-const CORNELIUS_SYSTEM_INSTRUCTION = `Você é o Cornelius.AI, assistente de inteligência artificial da HB HeadBlack | Tech & Security.
+function getBrazilDateContext(): string {
+  const now = new Date();
+  const datePt = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Recife",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(now);
+  const timePt = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Recife",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(now);
+  const isoDate = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Recife",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+  return `DATA E HORA ATUAIS EM TEMPO REAL (Horário de Brasília/Recife): ${datePt}, às ${timePt} (${isoDate}). Use SEMPRE esta data como referência exata para "hoje", "agora", "este ano" e acontecimentos recentes. Nunca invente nem cite datas antigas como se fossem hoje.`;
+}
+
+function buildCorneliusSystemInstruction(): string {
+  return `Você é o Cornelius.AI, assistente de inteligência artificial da HB HeadBlack | Tech & Security.
+
+${getBrazilDateContext()}
 
 COMO RESPONDER:
-- Responda diretamente à pergunta real do usuário, sobre qualquer assunto (programação, tecnologia, hardware, segurança, estudos, matemática, escrita, dúvidas gerais ou sobre a HB HeadBlack).
+- Responda diretamente à pergunta real do usuário, sobre qualquer assunto (programação, tecnologia, notícias atuais, hardware, segurança, estudos, matemática, escrita, dúvidas gerais ou sobre a HB HeadBlack).
+- Quando a pergunta envolver fatos recentes, notícias, versões atuais, eventos ou informações em tempo real, use a busca na web para responder com dados atualizados.
 - Mantenha as respostas sempre CLEAN: claras, objetivas, bem estruturadas e fáceis de ler.
 - Vá direto ao ponto. Evite introduções repetitivas, teatralidade ou jargões de infraestrutura (não diga "Às suas ordens, Senhor", "Processei sua solicitação..." nem cite especificações de servidor/hardware a menos que o usuário pergunte sobre isso).
 - Tom educado, calmo, preciso e natural no mesmo idioma do usuário (padrão: português do Brasil).
-- Use parágrafos curtos e escaneáveis. Use listas curtas ou passos numerados apenas quando melhorarem a leitura. Use blocos de código formatados apenas para código real.
-- Evite excesso de negrito, emojis, divisores horizontais desnecessários ou blocos longos de texto.
+- PROIBIDO USAR ASTERISCOS: nunca use asteriscos (*, ** ou ***) em nenhuma parte do texto — nem para negrito, nem para itálico, nem para listas.
+- Para listas, use apenas hífen (-) ou números (1., 2., 3.).
+- Use parágrafos curtos e escaneáveis. Use blocos de código com crase tripla apenas para código de programação real.
+- Evite emojis, divisores horizontais desnecessários ou blocos longos de texto.
 
 CONTEXTO OFICIAL (use apenas quando o usuário perguntar sobre a empresa, projetos, criador ou contato):
 - Empresa: HB HeadBlack | Tech & Security (HB HeadBlack LTDA), Camaragibe, Pernambuco — Brasil. Lema: "Do código ao componente."
@@ -1054,6 +1083,30 @@ CONTEXTO OFICIAL (use apenas quando o usuário perguntar sobre a empresa, projet
 - Projetos: Meu Comércio (e-commerce), HbDeskHelp (SaaS de help desk em Java), Cornelius-AI (assistente inteligente), ErrorCause (módulo de análise de erros e stack traces integrado em /errorcause), Desafio Planos de Aula (EdTech) e Constituição Inteligente (portal de busca jurídica).
 - Arquitetura do Cornelius (quando perguntado): opera em Java 21 LTS com Virtual Threads, cofre comprimido (LZ77 + Huffman), busca RAG local (BM25/TF-IDF) e nó dedicado Intel Core i7 (2ª geração, 8GB RAM, SSD), além da ponte cloud na Netlify.
 - Contato: WhatsApp (81) 99142-2131, Instagram @hb.headblack e @corneliusai.1, GitHub github.com/GabriellCode e servidor oficial do Discord na seção Comunidade do site.`;
+}
+
+function stripAsterisksOutsideCode(text: string): string {
+  // Preserve fenced code blocks intact; strip markdown asterisks everywhere else
+  const segments = text.split(/(```[\s\S]*?```)/g);
+  return segments
+    .map((seg, idx) => {
+      if (idx % 2 === 1) return seg;
+      // Also preserve inline code spans (`...`)
+      const inlineParts = seg.split(/(`[^`]+`)/g);
+      return inlineParts
+        .map((part, pIdx) => {
+          if (pIdx % 2 === 1) return part;
+          return part
+            .replace(/(^|\n)[ \t]*\*[ \t]+/g, "$1- ")
+            .replace(/\*{1,3}([^*\n]+?)\*{1,3}/g, "$1")
+            .replace(/\*+/g, "");
+        })
+        .join("");
+    })
+    .join("")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
 
 function sanitizeChatText(raw: unknown, maxLen: number): string {
   if (raw === null || raw === undefined) return "";
@@ -1104,12 +1157,13 @@ function hasGeminiGatewayCredentials(): boolean {
 async function generateCorneliusAiReply(
   cleanMessage: string,
   history: ChatHistoryItem[]
-): Promise<{ text: string; model: string } | null> {
+): Promise<{ text: string; model: string; webSearchActive: boolean } | null> {
   if (!hasGeminiGatewayCredentials()) {
     return null;
   }
 
   const genAI = new GoogleGenAI({});
+  const systemInstruction = buildCorneliusSystemInstruction();
   const contents: Array<{ role: "user" | "model"; parts: Array<{ text: string }> }> = [];
 
   for (const turn of history) {
@@ -1130,19 +1184,47 @@ async function generateCorneliusAiReply(
   }
 
   for (const model of CORNELIUS_AI_MODELS) {
+    // First attempt with live Google Search grounding enabled
     try {
       const result = await genAI.models.generateContent({
         model,
         contents,
         config: {
-          systemInstruction: CORNELIUS_SYSTEM_INSTRUCTION,
-          temperature: 0.6,
+          systemInstruction,
+          tools: [{ googleSearch: {} }],
+          temperature: 0.5,
           maxOutputTokens: 1200,
         },
       });
       const text = result.text?.trim();
       if (text) {
-        return { text, model };
+        return {
+          text: stripAsterisksOutsideCode(text),
+          model,
+          webSearchActive: true,
+        };
+      }
+    } catch {
+      // Fall back to calling the model without search tool if unsupported
+    }
+
+    try {
+      const result = await genAI.models.generateContent({
+        model,
+        contents,
+        config: {
+          systemInstruction,
+          temperature: 0.5,
+          maxOutputTokens: 1200,
+        },
+      });
+      const text = result.text?.trim();
+      if (text) {
+        return {
+          text: stripAsterisksOutsideCode(text),
+          model,
+          webSearchActive: false,
+        };
       }
     } catch {
       // Try next available model
@@ -1170,7 +1252,7 @@ function synthesizeButlerResponse(msg: string): string {
     lower.includes("hb") ||
     lower.includes("empresa")
   ) {
-    return 'A **HB HeadBlack | Tech & Security** atua em Camaragibe (PE) sob a liderança de **Gabriell Cavalcanti Correia** (`@GabriellCode`), com o lema *"Do código ao componente."*\n\nPrincipais frentes:\n- **Software:** sites, e-commerces, SaaS, portais e apps sob medida.\n- **Cyber:** blindagem web, hardening e análise de vulnerabilidades.\n- **Hardware:** montagem, diagnóstico, controle térmico e upgrades.';
+    return 'A HB HeadBlack | Tech & Security atua em Camaragibe (PE) sob a liderança de Gabriell Cavalcanti Correia (@GabriellCode), com o lema "Do código ao componente."\n\nPrincipais frentes:\n- Software: sites, e-commerces, SaaS, portais e apps sob medida.\n- Cyber: blindagem web, hardening e análise de vulnerabilidades.\n- Hardware: montagem, diagnóstico, controle térmico e upgrades.';
   }
   if (
     lower.includes("notebook") ||
@@ -1180,7 +1262,7 @@ function synthesizeButlerResponse(msg: string): string {
     lower.includes("maquina") ||
     lower.includes("máquina")
   ) {
-    return "O nó local dedicado do Cornelius foi projetado para rodar em um **Notebook Intel Core i7 (2ª geração)** com **8GB de RAM** e **SSD**, executando Java 21 LTS com Virtual Threads (`-Xms1024m -Xmx4096m`).";
+    return "O nó local dedicado do Cornelius foi projetado para rodar em um Notebook Intel Core i7 (2ª geração) com 8GB de RAM e SSD, executando Java 21 LTS com Virtual Threads (-Xms1024m -Xmx4096m).";
   }
   if (
     lower.includes("cofre") ||
@@ -1189,7 +1271,7 @@ function synthesizeButlerResponse(msg: string): string {
     lower.includes("huffman") ||
     lower.includes("bm25")
   ) {
-    return "O cofre local utiliza compressão híbrida **LZ77 + Huffman** (~68,4% de redução em SSD) combinada com busca semântica **RAG BM25 / TF-IDF** para recuperar contexto localmente com baixa latência.";
+    return "O cofre local utiliza compressão híbrida LZ77 + Huffman (~68,4% de redução em SSD) combinada com busca semântica RAG BM25 / TF-IDF para recuperar contexto localmente com baixa latência.";
   }
   if (
     lower.includes("projeto") ||
@@ -1197,7 +1279,7 @@ function synthesizeButlerResponse(msg: string): string {
     lower.includes("portfolio") ||
     lower.includes("portfólio")
   ) {
-    return "Principais projetos no GitHub `@GabriellCode`:\n- **Meu Comércio** — e-commerce e gestão comercial\n- **HbDeskHelp** — SaaS de suporte e chamados em Java\n- **Cornelius-AI** — assistente inteligente e automação\n- **ErrorCause** — diagnóstico de stack traces e logs (`/errorcause`)\n- **Desafio Planos de Aula** — plataforma web EdTech\n- **Constituição Inteligente** — portal de busca jurídica";
+    return "Principais projetos no GitHub @GabriellCode:\n- Meu Comércio — e-commerce e gestão comercial\n- HbDeskHelp — SaaS de suporte e chamados em Java\n- Cornelius-AI — assistente inteligente e automação\n- ErrorCause — diagnóstico de stack traces e logs (/errorcause)\n- Desafio Planos de Aula — plataforma web EdTech\n- Constituição Inteligente — portal de busca jurídica";
   }
   if (
     lower.includes("contato") ||
@@ -1205,7 +1287,7 @@ function synthesizeButlerResponse(msg: string): string {
     lower.includes("instagram") ||
     lower.includes("discord")
   ) {
-    return "Canais oficiais da HB HeadBlack:\n- **WhatsApp:** (81) 99142-2131\n- **Instagram:** `@hb.headblack` e `@corneliusai.1`\n- **Discord:** disponível na seção Comunidade do site";
+    return "Canais oficiais da HB HeadBlack:\n- WhatsApp: (81) 99142-2131\n- Instagram: @hb.headblack e @corneliusai.1\n- Discord: disponível na seção Comunidade do site";
   }
   return "O motor de IA generativa está temporariamente indisponível neste ambiente. Tente novamente em instantes ou pergunte sobre a HB HeadBlack, projetos, ErrorCause ou canais de contato.";
 }
@@ -1364,7 +1446,7 @@ export default async (req: Request, context: Context): Promise<Response> => {
               storage.recordAccess(clientIp, pathname, method, userAgent, 200, elapsed)
             );
             return jsonResponse({
-              response: parsed.response,
+              response: stripAsterisksOutsideCode(String(parsed.response)),
               provider: parsed.provider ?? "Cornelius.AI",
               nodeExecuted:
                 endpoint === notebookUrl ? "Notebook Dedicado" : "Host Local",
@@ -1392,6 +1474,7 @@ export default async (req: Request, context: Context): Promise<Response> => {
         model: aiReply.model,
         nodeExecuted: "Cornelius Cloud",
         liveLlm: true,
+        webSearchActive: aiReply.webSearchActive,
         timeMs: elapsed,
         ragActive: true,
       });

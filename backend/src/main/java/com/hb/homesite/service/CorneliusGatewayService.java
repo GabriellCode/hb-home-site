@@ -176,22 +176,22 @@ public class CorneliusGatewayService {
     private String synthesizeButlerResponse(String msg) {
         String lower = msg.toLowerCase(Locale.ROOT);
         if (lower.contains("errorcause") || lower.contains("erro") || lower.contains("stack trace") || lower.contains("bug") || lower.contains("debug")) {
-            return "O módulo **ErrorCause** está integrado na aba **02 // ErrorCause** (ou em `/errorcause`). Cole seu log ou stack trace para análise de causa raiz e passos de correção.";
+            return "O módulo ErrorCause está integrado na aba 02 // ErrorCause (ou em /errorcause). Cole seu log ou stack trace para análise de causa raiz e passos de correção.";
         }
         if (lower.contains("quem é você") || lower.contains("quem e voce") || lower.contains("cornelius")) {
-            return "Sou o **Cornelius.AI**, assistente de inteligência artificial da **HB HeadBlack**, criado por Gabriell Cavalcanti (`@GabriellCode`). Posso ajudar com dúvidas técnicas, programação, depuração de erros e informações sobre a HB HeadBlack.";
+            return "Sou o Cornelius.AI, assistente de inteligência artificial da HB HeadBlack, criado por Gabriell Cavalcanti (@GabriellCode). Posso ajudar com dúvidas técnicas, programação, depuração de erros e informações sobre a HB HeadBlack.";
         }
         if (lower.contains("gabriell") || lower.contains("fundador") || lower.contains("ceo") || lower.contains("head black") || lower.contains("headblack") || lower.contains("hb") || lower.contains("empresa")) {
-            return "A **HB HeadBlack | Tech & Security** atua em Camaragibe (PE) sob a liderança de **Gabriell Cavalcanti Correia** (`@GabriellCode`), com o lema *\"Do código ao componente.\"*\n\nPrincipais frentes:\n- **Software:** sites, e-commerces, SaaS, portais e apps sob medida.\n- **Cyber:** blindagem web, hardening e análise de vulnerabilidades.\n- **Hardware:** montagem, diagnóstico, controle térmico e upgrades.";
+            return "A HB HeadBlack | Tech & Security atua em Camaragibe (PE) sob a liderança de Gabriell Cavalcanti Correia (@GabriellCode), com o lema \"Do código ao componente.\"\n\nPrincipais frentes:\n- Software: sites, e-commerces, SaaS, portais e apps sob medida.\n- Cyber: blindagem web, hardening e análise de vulnerabilidades.\n- Hardware: montagem, diagnóstico, controle térmico e upgrades.";
         }
         if (lower.contains("notebook") || lower.contains("hardware") || lower.contains("servidor") || lower.contains("i7") || lower.contains("maquina")) {
-            return "O nó local dedicado do Cornelius foi projetado para rodar em um **Notebook Intel Core i7 (2ª geração)** com **8GB de RAM** e **SSD**, utilizando Java 21 LTS com Virtual Threads (`-Xms1024m -Xmx4096m`).";
+            return "O nó local dedicado do Cornelius foi projetado para rodar em um Notebook Intel Core i7 (2ª geração) com 8GB de RAM e SSD, utilizando Java 21 LTS com Virtual Threads (-Xms1024m -Xmx4096m).";
         }
         if (lower.contains("projeto") || lower.contains("github") || lower.contains("portfolio") || lower.contains("portfólio")) {
-            return "Principais projetos no GitHub `@GabriellCode`:\n- **Meu Comércio** — e-commerce e gestão comercial\n- **HbDeskHelp** — SaaS de suporte e chamados em Java\n- **Cornelius-AI** — assistente inteligente e automação\n- **ErrorCause** — diagnóstico de stack traces e logs (`/errorcause`)\n- **Desafio Planos de Aula** — plataforma web EdTech\n- **Constituição Inteligente** — portal de busca jurídica";
+            return "Principais projetos no GitHub @GabriellCode:\n- Meu Comércio — e-commerce e gestão comercial\n- HbDeskHelp — SaaS de suporte e chamados em Java\n- Cornelius-AI — assistente inteligente e automação\n- ErrorCause — diagnóstico de stack traces e logs (/errorcause)\n- Desafio Planos de Aula — plataforma web EdTech\n- Constituição Inteligente — portal de busca jurídica";
         }
         if (lower.contains("contato") || lower.contains("whatsapp") || lower.contains("instagram") || lower.contains("discord")) {
-            return "Canais oficiais da HB HeadBlack:\n- **WhatsApp:** (81) 99142-2131\n- **Instagram:** `@hb.headblack` e `@corneliusai.1`\n- **Discord:** disponível na seção Comunidade do site";
+            return "Canais oficiais da HB HeadBlack:\n- WhatsApp: (81) 99142-2131\n- Instagram: @hb.headblack e @corneliusai.1\n- Discord: disponível na seção Comunidade do site";
         }
         return "O nó de IA generativa local está offline no momento. Conecte o servidor do Cornelius ou utilize a versão cloud para respostas livres.";
     }

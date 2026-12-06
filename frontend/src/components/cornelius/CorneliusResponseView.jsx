@@ -116,7 +116,7 @@ export default function CorneliusResponseView({ text, variant = 'default' }) {
     lastWasSpacer = false;
 
     const sectionMatch = trimmed.match(
-      /^[-*]?\s*\*\*(Resumo do erro|Causa provável|Como debugar e resolver|O que verificar se persistir):?\*\*\s*(.*)$/i
+      /^[-*]?\s*(?:\*\*)?(Resumo do erro|Causa provável|Como debugar e resolver|O que verificar se persistir):?(?:\*\*)?:?\s*(.*)$/i
     );
     if (sectionMatch) {
       blocks.push(
