@@ -68,7 +68,7 @@ export default function CorneliusPageView({ corneliusInitial, initialTab = 'CHAT
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [chatMessages]);
+  }, [chatMessages, chatSending]);
 
   const handleSend = async (customPrompt) => {
     const textToSend = (customPrompt ?? chatInput).trim();
@@ -337,12 +337,9 @@ export default function CorneliusPageView({ corneliusInitial, initialTab = 'CHAT
                   </div>
                 ))}
                 {chatSending && (
-                  <div className="chat-bubble assistant chat-bubble-thinking">
-                    <span className="chat-typing-dots" aria-label="Cornelius pensando">
-                      <span />
-                      <span />
-                      <span />
-                    </span>
+                  <div className="chat-processing-status" role="status" aria-live="polite">
+                    <span className="chat-processing-dot" aria-hidden="true" />
+                    <span>Processando...</span>
                   </div>
                 )}
                 <div ref={chatEndRef} />
@@ -390,7 +387,7 @@ export default function CorneliusPageView({ corneliusInitial, initialTab = 'CHAT
                   onChange={(e) => setChatInput(e.target.value)}
                 />
                 <button type="submit" className="terminal-send-btn" disabled={chatSending}>
-                  {chatSending ? '...' : 'Enviar →'}
+                  Enviar →
                 </button>
               </form>
             </div>
