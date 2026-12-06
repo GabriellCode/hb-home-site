@@ -130,6 +130,20 @@ export default function CorneliusResponseView({ text, variant = 'default' }) {
       return;
     }
 
+    if (/^[-*_]{3,}$/.test(trimmed)) {
+      blocks.push(<hr key={`hr-${idx}`} className="ec-divider" />);
+      return;
+    }
+
+    if (trimmed.startsWith('> ')) {
+      blocks.push(
+        <blockquote key={`bq-${idx}`} className="ec-quote">
+          {renderInlineFormatting(trimmed.slice(2))}
+        </blockquote>
+      );
+      return;
+    }
+
     const headingMatch = trimmed.match(/^(#{1,3})\s+(.+)$/);
     if (headingMatch) {
       blocks.push(

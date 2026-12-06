@@ -2229,6 +2229,21 @@ section[id] {
   height: 2px;
 }
 
+.ec-divider {
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  margin: 4px 0;
+}
+
+.ec-quote {
+  margin: 4px 0;
+  padding: 8px 12px;
+  border-left: 2px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.03);
+  color: rgba(255, 255, 255, 0.8);
+  border-radius: 0 4px 4px 0;
+}
+
 @media (max-width: 1024px) {
   .ec-analyze-grid {
     grid-template-columns: 1fr;
